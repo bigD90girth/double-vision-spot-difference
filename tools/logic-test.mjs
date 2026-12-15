@@ -12,14 +12,15 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // game/src/*.js are browser ES modules with no package.json type field,
 // so stage them as .mjs copies with rewritten relative imports.
 const stage = mkdtempSync(join(tmpdir(), 'double-vision-test-'));
-for (const name of ['scene-catalog', 'differences', 'game-state']) {
+for (const name of ['scene-catalog', 'differences', 'game-state', 'viewport']) {
   const src = readFileSync(join(root, 'game/src', `${name}.js`), 'utf8')
     .replaceAll(".js'", ".mjs'");
   writeFileSync(join(stage, `${name}.mjs`), src);
 }
 const catalog = await import(pathToFileURL(join(stage, 'scene-catalog.mjs')));
 const { hitTest } = await import(pathToFileURL(join(stage, 'differences.mjs')));
-const { GameState } = await import(pathToFileURL(join(stage, 'game-state.mjs')));
+const { GameState, MAX_LIVES, HINTS_PER_SCENE } = await import(pathToFileURL(join(stage, 'game-state.mjs')));
+const viewport = await import(pathToFileURL(join(stage, 'viewport.mjs')));
 const { SCENES, DIFFS_PER_SCENE, totalDifferences, subtlety } = catalog;
 
 assert.equal(SCENES.length, 12, 'twelve scenes');
@@ -62,4 +63,78 @@ SCENES.forEach((scene, index) => {
 });
 
 console.log(rows.join('\n'));
-console.log('logic tests passed: ramp monotonic (radius down, strength down, subtlety up), all scenes clearable 8/8');
+
+// --- Zoom/pan transform: a tap lands on the same difference at any zoom ---
+for (const zoom of [1, 2, 3, 4]) {
+  const view = viewport.createViewport();
+  viewport.zoomAt(view, 300, 225, zoom);
+  viewport.panBy(view, -70, -45); // drag the picture, then tap through it
+  for (const scene of SCENES) {
+    for (const diff of scene.diffs) {
+      const screen = viewport.worldToScreen(view, diff.x, diff.y);
+      const back = viewport.screenToWorld(view, screen.x, screen.y);
+      assert.ok(Math.abs(back.x - diff.x) < 1e-9 && Math.abs(back.y - diff.y) < 1e-9,
+        `round-trip at ${zoom}x for ${scene.id}/${diff.id}`);
+      const hit = hitTest(scene.diffs, new Set(), back.x, back.y);
+      assert.equal(hit && hit.id, diff.id, `hit at ${zoom}x with pan: ${scene.id}/${diff.id}`);
+    }
+  }
+  // The photograph always covers the panel: offsets stay clamped.
+  viewport.panBy(view, 100000, 100000);
+  assert.ok(view.offsetX <= 0 && view.offsetY <= 0, `pan clamp + at ${zoom}x`);
+  viewport.panBy(view, -200000, -200000);
+  assert.ok(view.offsetX >= 600 - 600 * zoom && view.offsetY >= 450 - 450 * zoom,
+    `pan clamp - at ${zoom}x`);
+}
+// Zooming keeps the world point under the cursor under the cursor.
+{
+  const view = viewport.createViewport();
+  const before = viewport.screenToWorld(view, 420, 140);
+  viewport.zoomAt(view, 420, 140, 2.5);
+  const after = viewport.screenToWorld(view, 420, 140);
+  assert.ok(Math.abs(before.x - after.x) < 1e-9 && Math.abs(before.y - after.y) < 1e-9,
+    'zoom anchor stays put');
+  viewport.resetViewport(view);
+  assert.deepEqual(view, { zoom: 1, offsetX: 0, offsetY: 0 }, 'reset view');
+  viewport.zoomAt(view, 300, 225, 99);
+  assert.equal(view.zoom, viewport.MAX_ZOOM, 'zoom capped at 400%');
+}
+
+// --- Hearts, game over, hint badge, stars ---
+{
+  const state = new GameState();
+  state.loadScene(0);
+  assert.equal(state.lives, MAX_LIVES, 'starts with five hearts');
+  assert.equal(state.hintsLeft, HINTS_PER_SCENE, 'starts with five hints');
+  for (let i = 0; i < HINTS_PER_SCENE; i++) {
+    assert.ok(state.requestHint(), `hint ${i + 1} granted`);
+    assert.equal(state.hintsLeft, HINTS_PER_SCENE - i - 1, 'hint badge decrements');
+  }
+  assert.equal(state.requestHint(), null, 'sixth hint refused');
+  assert.equal(state.hintsLeft, 0, 'badge stays at zero');
+
+  state.loadScene(0);
+  for (let i = 0; i < MAX_LIVES - 1; i++) state.registerWrong();
+  assert.equal(state.lives, 1, 'four wrong taps leave one heart');
+  assert.equal(state.gameOver, false, 'still alive on one heart');
+  // Three finds in a row earn a heart back.
+  for (const diff of state.diffs.slice(0, 3)) state.registerFind(diff);
+  assert.equal(state.lives, 2, 'streak of three restores a heart');
+  assert.equal(state.stars, 1, 'three found earns the first star');
+  for (const diff of state.diffs.slice(3, 5)) state.registerFind(diff);
+  assert.equal(state.stars, 2, 'five found earns the second star');
+
+  state.loadScene(1);
+  for (let i = 0; i < MAX_LIVES; i++) state.registerWrong();
+  assert.equal(state.lives, 0, 'five wrong taps empty the hearts');
+  assert.equal(state.gameOver, true, 'game over at zero hearts');
+  assert.equal(state.requestHint(), null, 'no hints after game over');
+  state.resetScene();
+  assert.equal(state.lives, MAX_LIVES, 'retry restores hearts');
+  assert.equal(state.hintsLeft, HINTS_PER_SCENE, 'retry restores hints');
+  assert.equal(state.gameOver, false, 'retry clears game over');
+}
+
+console.log('logic tests passed: ramp monotonic (radius down, strength down, subtlety up), '
+  + 'all scenes clearable 8/8, zoom/pan hit-testing exact at 1x/2x/3x/4x, '
+  + 'hearts/game-over/hint-badge/stars verified');

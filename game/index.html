@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Double Vision — 12 landmark photos, 96 differences</title>
+<title>Double Vision — 12 landmark photos, 96 differences, zoom, pan &amp; 5 hearts</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,7 +11,7 @@
   <header id="topbar">
     <div id="brand">
       <h1>Double Vision</h1>
-      <p id="counts-line">12 real landmark photos &middot; 96 differences &middot; easiest first, brutal last</p>
+      <p id="counts-line">12 real landmark photos &middot; 96 differences &middot; zoom &amp; pan both pictures &middot; 5 hearts</p>
     </div>
     <div id="hud-stats">
       <div class="stat" id="stat-remaining"><span class="stat-label">left to find</span><span class="stat-value" id="remaining-value">8</span></div>
@@ -21,9 +21,16 @@
     </div>
   </header>
 
-  <div id="scene-bar">
+  <div id="level-banner">
     <button id="btn-menu" class="bar-btn" type="button">&#9776; Scenes</button>
-    <div id="scene-title"><span id="scene-number">Stage 1 of 12</span><strong id="scene-name">Machu Picchu in the Clouds</strong><span id="scene-difficulty"></span><span id="scene-note"></span></div>
+    <div id="level-centre">
+      <div id="level-line"><span id="level-stars" aria-label="Stars earned">&#9734;&#9734;&#9734;</span><strong id="scene-number">Level 1 of 12</strong><span id="scene-name">Machu Picchu in the Clouds</span><span id="scene-difficulty"></span></div>
+      <div id="level-sub"><span id="hearts" aria-label="Hearts left"></span><span id="scene-note"></span></div>
+    </div>
+    <div id="level-progress"><span id="found-count">0/8</span><span id="found-label">found</span></div>
+  </div>
+
+  <div id="scene-bar">
     <div id="bar-controls">
       <div class="seg" id="mode-seg" role="group" aria-label="Timer mode">
         <button type="button" data-mode="relaxed" class="seg-btn is-on">Relaxed</button>
@@ -34,16 +41,25 @@
         <button type="button" data-color="sepia" class="seg-btn">Sepia</button>
         <button type="button" data-color="night" class="seg-btn">Night</button>
       </div>
-      <button id="btn-magnifier" class="bar-btn" type="button" aria-pressed="false">&#128269; Lens</button>
-      <button id="btn-hint" class="bar-btn hint-btn" type="button">Hint <span id="hint-tier"></span></button>
-      <button id="btn-help" class="bar-btn" type="button">? Help</button>
+    </div>
+    <div id="zoom-controls" role="group" aria-label="Zoom both pictures">
+      <button id="btn-zoom-out" class="bar-btn zoom-btn" type="button" aria-label="Zoom out">&minus;</button>
+      <span id="zoom-level">100%</span>
+      <button id="btn-zoom-in" class="bar-btn zoom-btn" type="button" aria-label="Zoom in">+</button>
+      <button id="btn-zoom-reset" class="bar-btn" type="button">&#10227; Reset view</button>
+    </div>
+    <div id="tool-controls">
+      <button id="btn-magnifier" class="bar-btn tool-btn" type="button" aria-pressed="false">&#128269; Lens</button>
+      <button id="btn-hint" class="bar-btn tool-btn hint-btn" type="button" aria-label="Hint">&#128161; Hint<span id="hint-badge">5</span></button>
+      <button id="btn-settings" class="bar-btn tool-btn" type="button" aria-label="Settings">&#9881;&#65038;</button>
+      <button id="btn-help" class="bar-btn tool-btn" type="button">? Help</button>
     </div>
   </div>
 
   <main id="panels">
     <figure class="panel-wrap" id="wrap-left">
       <canvas id="panel-left" width="600" height="450"></canvas>
-      <figcaption>Picture one</figcaption>
+      <figcaption>Picture one &mdash; scroll to zoom, drag to pan</figcaption>
     </figure>
     <div id="versus" aria-hidden="true"><span id="versus-count">5<small>/8</small></span></div>
     <figure class="panel-wrap" id="wrap-right">
@@ -53,9 +69,9 @@
   </main>
 
   <footer id="progress-bar">
-    <div id="progress-label">Found</div>
+    <div id="progress-label">Found <span id="progress-count">0/8</span></div>
     <ol id="progress-strip"></ol>
-    <div id="message" role="status">Click a difference in either picture. Wrong clicks cost 5 seconds.</div>
+    <div id="message" role="status">Click a difference in either picture. Wrong clicks cost a heart.</div>
     <div id="overall-progress">0 of 96 found overall</div>
   </footer>
 

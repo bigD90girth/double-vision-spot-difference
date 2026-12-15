@@ -33,15 +33,19 @@ function markFound(state, count) {
 export function applyShot(name, api) {
   const { state } = api;
   if (name === 'cover') {
-    // Shibuya, stage 12: the densest postcard we have, mid-hunt, lens up
-    // over the big screen so the cover shows the HD magnifier at work.
+    // Shibuya, level 12: the densest postcard we have, mid-hunt and zoomed
+    // to 150% so the cover shows the new view controls, hearts, hint badge
+    // and progress checks at work, lens up over the signs.
     api.loadScene(11);
     seedProgress(api, [8, 8, 8, 8, 7, 6, 5, 4, 3, 2, 1, 5]);
     markFound(state, 5);
     state.elapsed = 83;
+    state.lives = 4; // one heart spent getting here
+    state.hintsLeft = 3;
     state.magnifierOn = true;
-    api.setMessage('Five ringed, three still hiding somewhere in the neon.');
-    api.placePointer(0, 360, 150);
+    api.setView(1.5, -60, -45);
+    api.setMessage('Zoomed to 150% — drag to pan, both pictures move together. Three still hiding in the neon.');
+    api.placePointer(0, 300, 170);
   } else if (name === 'menu') {
     api.loadScene(4);
     // A believable mid-game progress spread: early stages cleared, the
@@ -56,6 +60,9 @@ export function applyShot(name, api) {
     state.magnifierOn = true;
     markFound(state, 3);
     state.elapsed = 64;
+    state.lives = 5;
+    state.hintsLeft = 4;
+    api.setView(1.4, -120, -60);
     const target = state.diffs[3];
     state.hintTarget = target;
     state.hintTier = 1;
@@ -68,6 +75,8 @@ export function applyShot(name, api) {
     markFound(state, 6);
     state.elapsed = 78;
     state.timeLeft = 12;
+    state.lives = 3;
+    state.hintsLeft = 2;
     api.setMessage('Blitz on the Grand Canal: two left, twelve seconds. No pressure.');
     api.placePointer(1, 318, 196);
   } else {

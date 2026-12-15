@@ -7,6 +7,8 @@ import { SCENES, DIFFS_PER_SCENE } from './scene-catalog.js';
 
 export const BLITZ_SECONDS = 90;
 export const WRONG_PENALTY_SECONDS = 5;
+export const MAX_LIVES = 5; // hearts per scene; a wrong tap loses one
+export const HINTS_PER_SCENE = 5; // hint presses per scene, badge-counted
 
 export function prepareScene(sceneIndex) {
   const scene = SCENES[sceneIndex];
@@ -34,6 +36,9 @@ export class GameState {
     this.bestStreak = 0;
     this.wrongClicks = 0;
     this.hintsUsed = 0;
+    this.hintsLeft = HINTS_PER_SCENE;
+    this.lives = MAX_LIVES;
+    this.gameOver = false; // hearts ran out; retry the scene to play on
     this.hintTier = 0; // 0 none, 1 area glow, 2 quadrant, 3 exact circle
     this.hintTarget = null;
     this.elapsed = 0;
@@ -47,6 +52,14 @@ export class GameState {
     return DIFFS_PER_SCENE - this.found.size;
   }
 
+  // Stars earned in this scene so far: one per third of the hunt.
+  get stars() {
+    if (this.found.size >= DIFFS_PER_SCENE) return 3;
+    if (this.found.size >= 5) return 2;
+    if (this.found.size >= 2) return 1;
+    return 0;
+  }
+
   get totalFound() {
     return this.progress.reduce((sum, set) => sum + set.size, 0);
   }
@@ -56,7 +69,7 @@ export class GameState {
   }
 
   tick(dtSeconds) {
-    if (this.finished || this.timedOut) return;
+    if (this.finished || this.timedOut || this.gameOver) return;
     this.elapsed += dtSeconds;
     if (this.mode === 'blitz') {
       this.timeLeft -= dtSeconds;
@@ -71,6 +84,9 @@ export class GameState {
   registerFind(diff) {
     this.found.add(diff.id);
     this.streak += 1;
+    // A run of three finds earns a heart back, up to the full five, so a
+    // careful player who slips once early is not punished all scene.
+    if (this.streak % 3 === 0 && this.lives < MAX_LIVES) this.lives += 1;
     this.bestStreak = Math.max(this.bestStreak, this.streak);
     const speedBonus = this.lastFindAt === null ? 40 : Math.max(0, 60 - Math.floor(this.elapsed - this.lastFindAt) * 4);
     this.lastFindAt = this.elapsed;
@@ -93,6 +109,8 @@ export class GameState {
   registerWrong() {
     this.wrongClicks += 1;
     this.streak = 0;
+    this.lives = Math.max(0, this.lives - 1);
+    if (this.lives === 0) this.gameOver = true;
     this.score = Math.max(0, this.score - 30);
     if (this.mode === 'blitz') {
       this.timeLeft = Math.max(0, this.timeLeft - WRONG_PENALTY_SECONDS);
@@ -105,7 +123,8 @@ export class GameState {
   // Each press sharpens the hint on the same target: glow, quadrant, circle.
   requestHint() {
     const unfound = this.diffs.filter((diff) => !this.found.has(diff.id));
-    if (unfound.length === 0) return null;
+    if (unfound.length === 0 || this.hintsLeft <= 0 || this.gameOver) return null;
+    this.hintsLeft -= 1;
     if (!this.hintTarget || this.found.has(this.hintTarget.id) || this.hintTier >= 3) {
       this.hintTarget = unfound[0];
       this.hintTier = 1;

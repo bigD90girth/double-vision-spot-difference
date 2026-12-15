@@ -13,6 +13,7 @@ import { InputController } from './input.js';
 import * as hud from './hud.js';
 import * as sound from './audio.js';
 import { requestedShot, applyShot } from './shots.js';
+import { clampViewport, worldToScreen } from './viewport.js';
 
 const state = new GameState();
 const canvases = [document.getElementById('panel-left'), document.getElementById('panel-right')];
@@ -29,6 +30,7 @@ canvases.forEach((canvas) => {
 });
 
 let frozenForShot = false;
+let input = null; // created below; loadScene resets its view when it exists
 let particles = [];
 let wrongMarks = [];
 const foundPopAt = new Map();
@@ -46,12 +48,13 @@ function loadScene(index) {
   foundPopAt.clear();
   if (winTimer) { clearTimeout(winTimer); winTimer = null; }
   renderOffscreens();
+  if (input) input.resetView();
   hud.buildProgressStrip(state);
   hud.hideOverlay();
   hud.setMessage(
     state.finished
       ? 'This scene is already cleared. Replay it or pick another.'
-      : `Find ${state.remaining} differences in ${state.scene.name}. Click either picture.`,
+      : `Find ${state.remaining} differences in ${state.scene.name}. Scroll to zoom, drag to pan, tap to mark.`,
   );
 }
 
@@ -62,24 +65,25 @@ const COLOR_FILTERS = {
 };
 
 function drawMarker(ctx, diff, now) {
+  const z = input ? input.view.zoom : 1;
   const popAge = now - (foundPopAt.get(diff.id) ?? now - 1000);
   const pop = popAge < 320 ? 1 + Math.sin((popAge / 320) * Math.PI) * 0.35 : 1;
   const r = (diff.r + 4) * pop;
   ctx.save();
   ctx.strokeStyle = 'rgba(20, 60, 48, 0.9)';
-  ctx.lineWidth = 7;
+  ctx.lineWidth = 7 / z;
   ctx.beginPath(); ctx.arc(diff.x, diff.y, r, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = '#2ee6a8';
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 4 / z;
   ctx.beginPath(); ctx.arc(diff.x, diff.y, r, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = '#1f7a6d';
-  ctx.beginPath(); ctx.arc(diff.x + r * 0.72, diff.y - r * 0.72, 11, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#fff8ea'; ctx.lineWidth = 2.4; ctx.stroke();
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.arc(diff.x + r * 0.72, diff.y - r * 0.72, 11 / z, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#fff8ea'; ctx.lineWidth = 2.4 / z; ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 / z; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(diff.x + r * 0.72 - 5, diff.y - r * 0.72);
-  ctx.lineTo(diff.x + r * 0.72 - 1.5, diff.y - r * 0.72 + 4);
-  ctx.lineTo(diff.x + r * 0.72 + 5.5, diff.y - r * 0.72 - 4.5);
+  ctx.moveTo(diff.x + r * 0.72 - 5 / z, diff.y - r * 0.72);
+  ctx.lineTo(diff.x + r * 0.72 - 1.5 / z, diff.y - r * 0.72 + 4 / z);
+  ctx.lineTo(diff.x + r * 0.72 + 5.5 / z, diff.y - r * 0.72 - 4.5 / z);
   ctx.stroke();
   ctx.restore();
 }
@@ -117,30 +121,35 @@ function drawHint(ctx, now) {
   ctx.restore();
 }
 
-function drawMagnifier(ctx, panel, pointer, zoom) {
+function drawMagnifier(ctx, panel, pointer, lensZoom) {
+  // The lens floats in screen space over the zoomed pictures: its centre is
+  // where the cursor is on the panel, and it samples the full-resolution
+  // photograph around the world point under the cursor, magnifying the
+  // current view by lensZoom on top of whatever zoom the pictures are at.
   const radius = 82;
-  const { x, y } = pointer;
+  const x = pointer.screenX;
+  const y = pointer.screenY;
+  const totalZoom = input.view.zoom * lensZoom;
   ctx.save();
   ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.clip();
   ctx.filter = COLOR_FILTERS[state.colorMode];
   ctx.imageSmoothingQuality = 'high';
-  // Sample the full-resolution photograph, not the panel canvas: at 2-3x
-  // zoom the lens would otherwise just enlarge the downscale.
   const img = photoImage(state.scene, panel);
+  const halfWorld = radius / totalZoom;
   if (img && img.naturalWidth) {
     const k = img.naturalWidth / PANEL_W;
     ctx.drawImage(
       img,
-      (x - radius / zoom) * k, (y - radius / zoom) * k,
-      ((radius * 2) / zoom) * k, ((radius * 2) / zoom) * k,
+      (pointer.x - halfWorld) * k, (pointer.y - halfWorld) * k,
+      halfWorld * 2 * k, halfWorld * 2 * k,
       x - radius, y - radius, radius * 2, radius * 2,
     );
   } else {
     const k = offscreens[panel].width / PANEL_W;
     ctx.drawImage(
       offscreens[panel],
-      (x - radius / zoom) * k, (y - radius / zoom) * k,
-      ((radius * 2) / zoom) * k, ((radius * 2) / zoom) * k,
+      (pointer.x - halfWorld) * k, (pointer.y - halfWorld) * k,
+      halfWorld * 2 * k, halfWorld * 2 * k,
       x - radius, y - radius, radius * 2, radius * 2,
     );
   }
@@ -149,15 +158,14 @@ function drawMagnifier(ctx, panel, pointer, zoom) {
     ctx.fillStyle = 'rgba(24, 34, 84, 0.22)';
     ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   }
-  // Found rings stay visible through the lens, scaled with it.
   for (const diff of state.diffs) {
     if (!state.found.has(diff.id)) continue;
-    const lx = x + (diff.x - x) * zoom;
-    const ly = y + (diff.y - y) * zoom;
-    if (Math.hypot(lx - x, ly - y) > radius + diff.r) continue;
+    const lx = x + (diff.x - pointer.x) * totalZoom;
+    const ly = y + (diff.y - pointer.y) * totalZoom;
+    if (Math.hypot(lx - x, ly - y) > radius + diff.r * totalZoom) continue;
     ctx.strokeStyle = '#2ee6a8';
     ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(lx, ly, (diff.r + 4) * zoom, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(lx, ly, (diff.r + 4) * totalZoom, 0, Math.PI * 2); ctx.stroke();
   }
   ctx.restore();
   ctx.save();
@@ -177,16 +185,17 @@ function drawMagnifier(ctx, panel, pointer, zoom) {
 
 function drawCrosshair(ctx, panel) {
   const cross = input.crosshair;
+  const z = input.view.zoom;
   if (!cross.active || cross.panel !== panel) return;
   ctx.save();
-  ctx.strokeStyle = 'rgba(20, 12, 4, 0.85)'; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.arc(cross.x, cross.y, 17, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = '#ffd23a'; ctx.lineWidth = 2.8;
-  ctx.beginPath(); ctx.arc(cross.x, cross.y, 17, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(20, 12, 4, 0.85)'; ctx.lineWidth = 5 / z;
+  ctx.beginPath(); ctx.arc(cross.x, cross.y, 17 / z, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#ffd23a'; ctx.lineWidth = 2.8 / z;
+  ctx.beginPath(); ctx.arc(cross.x, cross.y, 17 / z, 0, Math.PI * 2); ctx.stroke();
   ctx.beginPath();
   for (const [dx, dy] of [[-26, 0], [26, 0], [0, -26], [0, 26]]) {
-    ctx.moveTo(cross.x + dx * 0.62, cross.y + dy * 0.62);
-    ctx.lineTo(cross.x + dx, cross.y + dy);
+    ctx.moveTo(cross.x + (dx * 0.62) / z, cross.y + (dy * 0.62) / z);
+    ctx.lineTo(cross.x + dx / z, cross.y + dy / z);
   }
   ctx.stroke();
   ctx.restore();
@@ -210,11 +219,21 @@ function spawnParticles(panel, x, y) {
 
 function drawPanel(panel, now, dt) {
   const ctx = canvases[panel].getContext('2d');
+  const view = input.view;
   ctx.setTransform(VIEW_SCALE, 0, 0, VIEW_SCALE, 0, 0);
   ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#20140a';
+  ctx.fillRect(0, 0, PANEL_W, PANEL_H);
   ctx.save();
+  // World layer: the photograph and everything pinned to it, under the
+  // shared zoom-and-pan transform. The full-resolution print is drawn
+  // directly so a 400% zoom shows real pixels, not an enlarged downscale.
+  ctx.translate(view.offsetX, view.offsetY);
+  ctx.scale(view.zoom, view.zoom);
   ctx.filter = COLOR_FILTERS[state.colorMode];
-  ctx.drawImage(offscreens[panel], 0, 0, PANEL_W, PANEL_H);
+  const img = photoImage(state.scene, panel);
+  if (img && img.naturalWidth) ctx.drawImage(img, 0, 0, PANEL_W, PANEL_H);
+  else ctx.drawImage(offscreens[panel], 0, 0, PANEL_W, PANEL_H);
   ctx.filter = 'none';
   if (state.colorMode === 'night') {
     ctx.fillStyle = 'rgba(24, 34, 84, 0.2)';
@@ -224,19 +243,19 @@ function drawPanel(panel, now, dt) {
   for (const diff of state.diffs) {
     if (state.found.has(diff.id)) drawMarker(ctx, diff, now);
   }
-  for (const mark of wrongMarks) {
-    if (mark.panel !== panel) continue;
-    const age = (now - mark.at) / 650;
+  for (const markEntry of wrongMarks) {
+    if (markEntry.panel !== panel) continue;
+    const age = (now - markEntry.at) / 650;
     if (age >= 1) continue;
     ctx.save();
     ctx.globalAlpha = 1 - age;
     ctx.strokeStyle = '#e83a2b';
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 7 / view.zoom;
     ctx.lineCap = 'round';
-    const r = 16 + age * 8;
+    const r = (16 + age * 8) / view.zoom;
     ctx.beginPath();
-    ctx.moveTo(mark.x - r, mark.y - r); ctx.lineTo(mark.x + r, mark.y + r);
-    ctx.moveTo(mark.x + r, mark.y - r); ctx.lineTo(mark.x - r, mark.y + r);
+    ctx.moveTo(markEntry.x - r, markEntry.y - r); ctx.lineTo(markEntry.x + r, markEntry.y + r);
+    ctx.moveTo(markEntry.x + r, markEntry.y - r); ctx.lineTo(markEntry.x - r, markEntry.y + r);
     ctx.stroke();
     ctx.restore();
   }
@@ -246,20 +265,20 @@ function drawPanel(panel, now, dt) {
     ctx.globalAlpha = Math.max(0, 1 - particle.life / particle.maxLife);
     ctx.fillStyle = particle.color;
     ctx.beginPath();
-    ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+    ctx.arc(particle.x, particle.y, particle.size / view.zoom, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
+  drawCrosshair(ctx, panel);
+  ctx.restore();
   if (state.magnifierOn && input.pointer.inside) {
     drawMagnifier(ctx, panel, input.pointer, input.lensZoom);
   }
-  drawCrosshair(ctx, panel);
-  ctx.restore();
   void dt;
 }
 
 function mark(panel, x, y) {
-  if (hud.overlayOpen() || state.finished || state.timedOut) return;
+  if (hud.overlayOpen() || state.finished || state.timedOut || state.gameOver) return;
   const diff = hitTest(state.diffs, state.found, x, y);
   if (diff) {
     const points = state.registerFind(diff);
@@ -289,26 +308,31 @@ function mark(panel, x, y) {
   void wraps[panel].offsetWidth;
   wraps[panel].classList.add('shake');
   sound.playWrong();
-  hud.setMessage(
-    state.mode === 'blitz'
-      ? `Nothing changed there. −5 seconds, ${state.remaining} still hiding.`
-      : `Nothing changed there. +5 seconds on the clock, streak gone.`,
-  );
+  hud.setMessage(state.gameOver
+    ? 'That was the last heart.'
+    : `Nothing changed there. One heart gone — ${state.lives} left, ${state.remaining} still hiding.`);
   hud.refreshHud(state);
-  if (state.timedOut) showTimeout();
+  if (state.gameOver) {
+    sound.playLose();
+    setTimeout(showGameOver, 650);
+  } else if (state.timedOut) showTimeout();
 }
 
 function requestHint() {
-  if (hud.overlayOpen() || state.finished) return;
+  if (hud.overlayOpen() || state.finished || state.gameOver) return;
   const hint = state.requestHint();
-  if (!hint) return;
+  if (!hint) {
+    hud.setMessage('No hints left in this level. Zoom in and trust your eyes.');
+    hud.refreshHud(state);
+    return;
+  }
   sound.playHint();
   const where = hint.tier === 1
     ? 'A warm glow marks the neighbourhood.'
     : hint.tier === 2
       ? 'The lit quadrant holds it.'
       : 'There it is, inside the dashed circle.';
-  hud.setMessage(`Hint ${hint.tier} of 3: ${where}`);
+  hud.setMessage(`Hint ${hint.tier} of 3: ${where} (${state.hintsLeft} left)`);
   hud.refreshHud(state);
 }
 
@@ -326,6 +350,14 @@ function showWin() {
     () => loadScene((state.sceneIndex + 1) % SCENES.length),
     openMenu,
     () => { state.resetScene(); loadScene(state.sceneIndex); },
+  );
+}
+
+function showGameOver() {
+  hud.showGameOverCard(
+    state,
+    () => { state.resetScene(); loadScene(state.sceneIndex); },
+    openMenu,
   );
 }
 
@@ -348,13 +380,14 @@ function syncControls() {
   const lensBtn = document.getElementById('btn-magnifier');
   lensBtn.classList.toggle('is-on', state.magnifierOn);
   lensBtn.setAttribute('aria-pressed', String(state.magnifierOn));
+  if (input) hud.refreshZoom(input.view);
 }
 
 function toggleLens() {
   state.magnifierOn = !state.magnifierOn;
   sound.playClick();
   hud.setMessage(state.magnifierOn
-    ? 'Magnifier up. Scroll or press + / − to zoom; it mirrors on both pictures.'
+    ? 'Magnifier up, mirrored on both pictures. Scroll zooms the pictures; Shift+scroll sizes the lens.'
     : 'Magnifier down.');
   syncControls();
 }
@@ -366,7 +399,7 @@ function cycleColor() {
   syncControls();
 }
 
-const input = new InputController(canvases, {
+input = new InputController(canvases, {
   mark,
   hint: requestHint,
   toggleLens,
@@ -375,6 +408,10 @@ const input = new InputController(canvases, {
   restart: () => { state.resetScene(); loadScene(state.sceneIndex); },
   escape: () => hud.hideOverlay(),
   lensOn: () => state.magnifierOn,
+  viewChanged: (view) => {
+    hud.refreshZoom(view);
+    canvases.forEach((canvas) => canvas.classList.toggle('is-zoomed', view.zoom > 1.001));
+  },
 });
 
 document.getElementById('btn-menu').addEventListener('click', openMenu);
@@ -382,24 +419,42 @@ document.getElementById('btn-help').addEventListener('click', () => { sound.play
 document.getElementById('btn-hint').addEventListener('click', requestHint);
 document.getElementById('btn-magnifier').addEventListener('click', toggleLens);
 document.getElementById('btn-overlay-close').addEventListener('click', () => hud.hideOverlay());
+function setMode(mode) {
+  if (mode === state.mode) { syncControls(); return; }
+  state.mode = mode;
+  sound.playClick();
+  state.resetScene();
+  loadScene(state.sceneIndex);
+  hud.setMessage(state.mode === 'blitz'
+    ? 'Blitz: 90 seconds, wrong taps cost a heart and 5 seconds. Go!'
+    : 'Relaxed: the clock counts up, take your time.');
+  syncControls();
+}
+
+function setColor(color) {
+  state.colorMode = color;
+  sound.playClick();
+  syncControls();
+}
+
 document.querySelectorAll('#mode-seg .seg-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    state.mode = btn.dataset.mode;
-    sound.playClick();
-    state.resetScene();
-    loadScene(state.sceneIndex);
-    hud.setMessage(state.mode === 'blitz'
-      ? 'Blitz: 90 seconds, wrong clicks cost 5. Go!'
-      : 'Relaxed: the clock counts up, take your time.');
-    syncControls();
-  });
+  btn.addEventListener('click', () => setMode(btn.dataset.mode));
 });
 document.querySelectorAll('#color-seg .seg-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    state.colorMode = btn.dataset.color;
-    sound.playClick();
-    syncControls();
-  });
+  btn.addEventListener('click', () => setColor(btn.dataset.color));
+});
+document.getElementById('btn-zoom-in').addEventListener('click', () => { sound.playClick(); input.zoomStep(1.3); });
+document.getElementById('btn-zoom-out').addEventListener('click', () => { sound.playClick(); input.zoomStep(1 / 1.3); });
+document.getElementById('btn-zoom-reset').addEventListener('click', () => { sound.playClick(); input.resetView(); });
+const settingsActions = {
+  setMode: (mode) => { setMode(mode); hud.hideOverlay(); },
+  setColor: (color) => { setColor(color); hud.showSettings(state, settingsActions); },
+  toggleLens: () => { toggleLens(); hud.showSettings(state, settingsActions); },
+  help: () => hud.showHelp(),
+};
+document.getElementById('btn-settings').addEventListener('click', () => {
+  sound.playClick();
+  hud.showSettings(state, settingsActions);
 });
 
 preloadPhotos(SCENES);
@@ -417,8 +472,17 @@ if (shotName) {
     syncControls,
     refresh: () => hud.refreshHud(state),
     placePointer: (panel, x, y) => {
-      input.pointer = { panel, x, y, inside: true };
+      const screen = worldToScreen(input.view, x, y);
+      input.pointer = { panel, x, y, screenX: screen.x, screenY: screen.y, inside: true };
       input.crosshair = { panel, x, y, active: false };
+    },
+    setView: (zoom, offsetX, offsetY) => {
+      input.view.zoom = zoom;
+      input.view.offsetX = offsetX;
+      input.view.offsetY = offsetY;
+      clampViewport(input.view);
+      hud.refreshZoom(input.view);
+      canvases.forEach((canvas) => canvas.classList.toggle('is-zoomed', input.view.zoom > 1.001));
     },
   });
   // Screenshot states hold still: no timer drift while the shutter clicks.

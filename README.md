@@ -25,26 +25,35 @@ how much trouble you're in.
   Machu Picchu, the Golden Gate, Paris, the Taj Mahal, Sydney,
   Westminster, Borobudur, Venice, Santorini, Kyoto, Burano from above,
   and finally Shibuya Crossing at night.
-- **Sharp enough to zoom.** The prints ship at 1600×1200 and the panels
-  render at retina scale, so leaning in with the magnifier shows actual
-  detail — flags, rigging, window frames — not enlarged blur.
+- **Zoom right in, both pictures together.** Scroll, pinch, double-click
+  or use the + / − buttons to zoom the photographs themselves up to 400%,
+  then drag to pan. The twin always shows the same corner at the same
+  size, and a tap lands true at any zoom — panning never spends a heart.
+  The prints ship at 1600×1200, so leaning in shows actual detail —
+  flags, rigging, window frames — not enlarged blur.
 - **Fair changes only.** Things vanish by clone-stamp, houses and domes
   change colour, birds and moons and clouds move in, windows light up or
   go dark. Nothing is a single sneaky pixel — if it's changed, it's
   changed at a size a person can actually spot.
 - **A magnifier that mirrors on both pictures**, sampling the
-  full-resolution photograph, so you can compare the same corner side by
-  side without flicking your eyes back and forth. Scroll or `+`/`-` to
-  zoom it.
+  full-resolution photograph on top of whatever zoom you are at, so you
+  can compare the same corner side by side without flicking your eyes
+  back and forth. Shift+scroll or `[` / `]` sizes the lens.
+- **Five hearts a level.** A wrong tap loses one; lose them all and the
+  level restarts. Three finds in a row earn a heart back, and stars fill
+  in under the level banner as the hunt goes on.
 - **Hints in three strengths** — a warm glow, then the lit quadrant, then
-  a dashed circle — each press costing a few points.
-- **Relaxed or Blitz.** Blitz gives you 90 seconds a scene; wrong clicks
-  cost 5 seconds either way and break your streak.
+  a dashed circle. Five presses a level, counted down on the lightbulb
+  badge, each costing a few points.
+- **Relaxed or Blitz.** Blitz gives you 90 seconds a scene; wrong taps
+  cost a heart and 5 seconds either way and break your streak. The gear
+  gathers timer, lighting and lens settings in one place.
 - **Day, Sepia and Night lighting**, streak and score counters, a progress
   strip that fills as you find things, and small synthesised sounds.
-- **Full keyboard play.** Arrows move the crosshair, Tab switches picture,
-  Enter marks, `H` hints, `L` toggles the lens, `M` opens the scene menu,
-  `N` cycles the lighting, `R` restarts.
+- **Full keyboard play.** Arrows move the crosshair (the view pans to
+  follow it), Tab switches picture, Enter marks, `+`/`-` zoom, `0`
+  resets the view, `H` hints, `L` toggles the lens, `M` opens the scene
+  menu, `N` cycles the lighting, `R` restarts.
 
 ## Playing it
 
@@ -61,7 +70,7 @@ next to the code that hunts through them.
 
 `game/src/scene-catalog.js` lists the twelve scenes in stage order, with
 their credits, difficulty, and the eight hotspot coordinates each.
-`photo-painter.js` draws the two photographs into the panels, `differences.js` does the hit-testing,
+`photo-painter.js` draws the two photographs into the panels, `viewport.js` is the shared zoom-and-pan maths both panels follow, `differences.js` does the hit-testing,
 `game-state.js` holds the rules, `input.js` the mouse and keyboard,
 `hud.js` everything around the panels, `audio.js` the sounds, and
 `shots.js` the deterministic screenshot states
@@ -75,7 +84,9 @@ moons, lit windows — writing both prints as WebP plus the hotspot list
 the game reads. Each stage carries an edit strength: early stages get
 bigger, bolder changes and generous hotspots, late stages smaller,
 tone-matched ones. `node tools/logic-test.mjs` checks the ramp really
-does get harder stage by stage and that every scene can be cleared.
+does get harder stage by stage, that every scene can be cleared, that a
+tap lands on the same difference at 100%, 200%, 300% and 400% zoom with
+panning, and that hearts, game over and the hint badge behave.
 
 `main.ts` at the root hands the game in: it copies `game/` and
 `screenshots/` to the output directory and writes the dossier.
