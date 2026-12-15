@@ -4,17 +4,13 @@
 // hint tiers, scene completion) can be read and tested on their own.
 
 import { SCENES, DIFFS_PER_SCENE } from './scene-catalog.js';
-import { buildLayout } from './scene-painter.js';
-import { chooseDifferences } from './differences.js';
 
 export const BLITZ_SECONDS = 90;
 export const WRONG_PENALTY_SECONDS = 5;
 
 export function prepareScene(sceneIndex) {
   const scene = SCENES[sceneIndex];
-  const layout = buildLayout(scene, sceneIndex);
-  const diffs = chooseDifferences(scene, sceneIndex, layout);
-  return { scene, sceneIndex, layout, diffs };
+  return { scene, sceneIndex, diffs: scene.diffs };
 }
 
 export class GameState {
@@ -32,7 +28,6 @@ export class GameState {
     const prepared = prepareScene(sceneIndex);
     this.scene = prepared.scene;
     this.sceneIndex = sceneIndex;
-    this.layout = prepared.layout;
     this.diffs = prepared.diffs;
     this.found = this.progress[sceneIndex];
     this.streak = 0;

@@ -1,26 +1,26 @@
-/* Double Vision layout: a warm picture-book frame around two big panels.
+/* Double Vision layout: a travel-postcard frame around two big photo panels.
    Everything is sized so the whole game fits a 1280x800 desktop window and
    the counts, counter and progress strip stay readable shrunk to 768x480. */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --ink: #2b1d12;
-  --paper: #f7ead2;
-  --paper-2: #efdcba;
-  --wood: #6b4226;
-  --wood-dark: #4a2c17;
-  --accent: #c8432b;
-  --accent-2: #1f7a6d;
-  --gold: #e8a13a;
-  --panel-border: #3a2413;
+  --ink: #1d2733;
+  --paper: #fdf6e9;
+  --paper-2: #f3e5c8;
+  --wood: #31597a;
+  --wood-dark: #17334d;
+  --accent: #d64533;
+  --accent-2: #17806f;
+  --gold: #f0a832;
+  --panel-border: #17334d;
 }
 
 body {
   font-family: Georgia, "Times New Roman", serif;
   background:
-    radial-gradient(1100px 500px at 50% -120px, #8a5a33 0%, rgba(138, 90, 51, 0) 60%),
-    linear-gradient(180deg, #3d2716 0%, #2a1a0e 100%);
+    radial-gradient(1100px 520px at 50% -140px, rgba(240, 168, 50, 0.5) 0%, rgba(240, 168, 50, 0) 62%),
+    linear-gradient(180deg, #274b73 0%, #14283f 55%, #0d1c2e 100%);
   color: var(--ink);
   min-height: 100vh;
   overflow-x: hidden;
@@ -164,7 +164,7 @@ body {
 }
 .scene-card:hover { transform: translateY(-3px); }
 .scene-card.is-current { outline: 3.5px solid var(--accent); outline-offset: 1px; }
-.scene-card canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; }
+.scene-card canvas { display: block; width: 100%; height: 150px; object-fit: cover; background: #14283f; }
 .scene-card .card-body { padding: 6px 9px 8px; }
 .scene-card .card-name { font-size: 15.5px; font-weight: bold; color: var(--wood-dark); line-height: 1.15; }
 .scene-card .card-meta { font-size: 12.5px; color: #7a5a38; margin-top: 2px; display: flex; justify-content: space-between; }
@@ -193,3 +193,9 @@ body {
   #versus { display: none; }
   #message { display: none; }
 }
+
+/* ---------- photo credits in the help card ---------- */
+.credits { margin-top: 10px; font-size: 13.5px; line-height: 1.4; color: #43536a; }
+.credits h3 { font-size: 17px; color: var(--wood-dark); margin-bottom: 3px; }
+.credits ul { margin: 5px 0 0 18px; columns: 2; column-gap: 34px; }
+.credits li { margin-bottom: 3px; break-inside: avoid; }

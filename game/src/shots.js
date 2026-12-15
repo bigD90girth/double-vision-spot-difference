@@ -25,7 +25,7 @@ export function applyShot(name, api) {
     api.loadScene(0);
     markFound(state, 5);
     state.elapsed = 83;
-    api.setMessage('Five ringed, three still hiding. The cat knows where they are.');
+    api.setMessage('Five ringed, three still hiding somewhere over the harbour.');
     api.placePointer(0, 402, 262);
   } else if (name === 'menu') {
     api.loadScene(0);
@@ -36,10 +36,10 @@ export function applyShot(name, api) {
       state.progress[index] = new Set(prepared.diffs.slice(0, count).map((d) => d.id));
     });
     state.found = state.progress[0];
-    api.setMessage('Scene 1 cleared. Nine more rooms full of small lies to go.');
+    api.setMessage('Sydney cleared. Nine more postcards full of small lies to go.');
     api.openMenu();
   } else if (name === 'night') {
-    api.loadScene(1);
+    api.loadScene(6);
     state.colorMode = 'night';
     state.magnifierOn = true;
     markFound(state, 3);
@@ -47,15 +47,15 @@ export function applyShot(name, api) {
     const target = state.diffs[3];
     state.hintTarget = target;
     state.hintTier = 1;
-    api.placePointer(1, target.x, target.y);
-    api.setMessage('Night mode, lens up: the hint glow says something changed near here.');
+    api.placePointer(1, 302, 118);
+    api.setMessage('Night mode in the torii tunnel, lens up: the glow says something changed near here.');
   } else if (name === 'blitz') {
-    api.loadScene(4);
+    api.loadScene(7);
     state.mode = 'blitz';
     markFound(state, 6);
     state.elapsed = 78;
     state.timeLeft = 12;
-    api.setMessage('Blitz: two left, twelve seconds. No pressure.');
+    api.setMessage('Blitz on the Grand Canal: two left, twelve seconds. No pressure.');
     api.placePointer(1, 318, 196);
   } else {
     return false;

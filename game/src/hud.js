@@ -3,7 +3,7 @@
 
 import { SCENES, DIFFS_PER_SCENE, totalDifferences } from './scene-catalog.js';
 import { prepareScene, formatTime, BLITZ_SECONDS } from './game-state.js';
-import { renderScene } from './scene-painter.js';
+import { renderScene } from './photo-painter.js';
 
 const el = (id) => document.getElementById(id);
 
@@ -85,7 +85,7 @@ export function showSceneMenu(state, onPick) {
     card.className = 'scene-card' + (index === state.sceneIndex ? ' is-current' : '');
     const thumb = document.createElement('canvas');
     const prepared = prepareScene(index);
-    renderScene(thumb, prepared.scene, index, prepared.layout, prepared.diffs, 0);
+    renderScene(thumb, prepared.scene, 0, () => renderScene(thumb, prepared.scene, 0));
     card.appendChild(thumb);
     const foundCount = state.progress[index].size;
     const dots = Array.from({ length: DIFFS_PER_SCENE }, (_, i) =>
@@ -135,6 +135,12 @@ export function showHelp() {
         ${totalDifferences()} differences across ${SCENES.length} scenes are
         fair-sized: nothing here is a single sneaky pixel.</p>
       </div>
+    </div>
+    <div class="credits">
+      <h3>Photo credits</h3>
+      <p>Real landmark photographs, cropped and edited for the twin picture.
+      The altered versions are shared under the same license as each source.</p>
+      <ul>${SCENES.map((scene) => `<li><strong>${scene.name}:</strong> ${scene.credit}</li>`).join('')}</ul>
     </div>`;
 }
 

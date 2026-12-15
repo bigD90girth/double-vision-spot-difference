@@ -7,7 +7,7 @@
 
 import { SCENES, PANEL_W, PANEL_H } from './scene-catalog.js';
 import { GameState, prepareScene } from './game-state.js';
-import { renderScene } from './scene-painter.js';
+import { renderScene, preloadPhotos } from './photo-painter.js';
 import { hitTest, alreadyFoundAt } from './differences.js';
 import { InputController } from './input.js';
 import * as hud from './hud.js';
@@ -26,8 +26,8 @@ const foundPopAt = new Map();
 let winTimer = null;
 
 function renderOffscreens() {
-  renderScene(offscreens[0], state.scene, state.sceneIndex, state.layout, state.diffs, 0);
-  renderScene(offscreens[1], state.scene, state.sceneIndex, state.layout, state.diffs, 1);
+  renderScene(offscreens[0], state.scene, 0, renderOffscreens);
+  renderScene(offscreens[1], state.scene, 1, renderOffscreens);
 }
 
 function loadScene(index) {
@@ -375,6 +375,7 @@ document.querySelectorAll('#color-seg .seg-btn').forEach((btn) => {
   });
 });
 
+preloadPhotos(SCENES);
 loadScene(0);
 syncControls();
 
