@@ -1,7 +1,7 @@
 // Everything around the panels: counters, the progress strip, the scene
 // menu with live thumbnails, the help card and the win card.
 
-import { SCENES, DIFFS_PER_SCENE, totalDifferences } from './scene-catalog.js';
+import { SCENES, DIFFS_PER_SCENE, totalDifferences, difficultyDots } from './scene-catalog.js';
 import { prepareScene, formatTime, BLITZ_SECONDS } from './game-state.js';
 import { renderScene } from './photo-painter.js';
 
@@ -22,8 +22,12 @@ export function refreshHud(state) {
   el('remaining-value').textContent = String(state.remaining);
   el('streak-value').textContent = state.streak > 1 ? `${state.streak} in a row` : String(state.streak);
   el('score-value').textContent = String(state.score);
-  el('scene-number').textContent = `Scene ${state.sceneIndex + 1} of ${SCENES.length}`;
+  el('scene-number').textContent = `Stage ${state.sceneIndex + 1} of ${SCENES.length}`;
   el('scene-name').textContent = state.scene.name;
+  el('scene-difficulty').textContent =
+    `${difficultyDots(state.scene)} ${state.scene.difficulty.label}`;
+  el('scene-difficulty').title =
+    `Difficulty ${state.scene.difficulty.dots} of 5 — scenes run easiest first`;
   el('scene-note').textContent = state.scene.note;
   el('versus-count').innerHTML = `${state.found.size}<small>/${DIFFS_PER_SCENE}</small>`;
   el('overall-progress').textContent =
@@ -74,7 +78,7 @@ export function overlayOpen() {
 
 // Scene menu: ten cards, each a real thumbnail render of that scene.
 export function showSceneMenu(state, onPick) {
-  showOverlay(`Pick a scene <span class="overlay-sub">${SCENES.length} scenes · ${totalDifferences()} differences · ${state.totalFound} found</span>`);
+  showOverlay(`Pick a scene <span class="overlay-sub">${SCENES.length} stages, easiest first · ${totalDifferences()} differences · ${state.totalFound} found</span>`);
   const body = el('overlay-body');
   body.innerHTML = '';
   const grid = document.createElement('div');
@@ -85,7 +89,7 @@ export function showSceneMenu(state, onPick) {
     card.className = 'scene-card' + (index === state.sceneIndex ? ' is-current' : '');
     const thumb = document.createElement('canvas');
     const prepared = prepareScene(index);
-    renderScene(thumb, prepared.scene, 0, () => renderScene(thumb, prepared.scene, 0));
+    renderScene(thumb, prepared.scene, 0, () => renderScene(thumb, prepared.scene, 0, null, 1), 1);
     card.appendChild(thumb);
     const foundCount = state.progress[index].size;
     const dots = Array.from({ length: DIFFS_PER_SCENE }, (_, i) =>
@@ -95,7 +99,8 @@ export function showSceneMenu(state, onPick) {
     info.innerHTML =
       `<div class="card-name">${index + 1}. ${scene.name}</div>` +
       `<div class="card-meta"><span>${foundCount}/${DIFFS_PER_SCENE} found</span>` +
-      `<span class="card-dots">${dots}</span></div>`;
+      `<span class="card-dots">${dots}</span></div>` +
+      `<div class="card-difficulty">${difficultyDots(scene)} ${scene.difficulty.label}</div>`;
     card.appendChild(info);
     card.addEventListener('click', () => onPick(index));
     grid.appendChild(card);
@@ -112,6 +117,11 @@ export function showHelp() {
         <p>Two pictures, ${DIFFS_PER_SCENE} differences. Click a changed spot in
         <em>either</em> picture to ring it. A wrong click costs 5 seconds and
         breaks your streak, so look twice, click once.</p>
+        <p>The ten stages run easiest first. Early on the changes are big
+        and bold — a boat gone, a whole terrace turned gold. Later they get
+        smaller and closer in tone to what was there, buried in crowds of
+        white houses or a tunnel of near-identical torii gates. The dots
+        next to each scene name say how much trouble you are in.</p>
         <h3>Hints, in three strengths</h3>
         <p>Press <kbd>H</kbd> or the Hint button: first a warm glow over the
         area, then the quadrant lights up, then an exact circle. Each press

@@ -7,7 +7,7 @@
 
 import { SCENES, PANEL_W, PANEL_H } from './scene-catalog.js';
 import { GameState, prepareScene } from './game-state.js';
-import { renderScene, preloadPhotos } from './photo-painter.js';
+import { renderScene, preloadPhotos, photoImage } from './photo-painter.js';
 import { hitTest, alreadyFoundAt } from './differences.js';
 import { InputController } from './input.js';
 import * as hud from './hud.js';
@@ -19,6 +19,15 @@ const canvases = [document.getElementById('panel-left'), document.getElementById
 const wraps = [document.getElementById('wrap-left'), document.getElementById('wrap-right')];
 const offscreens = [document.createElement('canvas'), document.createElement('canvas')];
 
+// Backing-store scale: at least 2x the panel so the HD prints stay sharp
+// on retina screens (and in screenshots), capped at 3x to bound fill cost.
+// All drawing stays in panel coordinates; the transform does the rest.
+const VIEW_SCALE = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+canvases.forEach((canvas) => {
+  canvas.width = PANEL_W * VIEW_SCALE;
+  canvas.height = PANEL_H * VIEW_SCALE;
+});
+
 let frozenForShot = false;
 let particles = [];
 let wrongMarks = [];
@@ -26,8 +35,8 @@ const foundPopAt = new Map();
 let winTimer = null;
 
 function renderOffscreens() {
-  renderScene(offscreens[0], state.scene, 0, renderOffscreens);
-  renderScene(offscreens[1], state.scene, 1, renderOffscreens);
+  renderScene(offscreens[0], state.scene, 0, renderOffscreens, VIEW_SCALE);
+  renderScene(offscreens[1], state.scene, 1, renderOffscreens, VIEW_SCALE);
 }
 
 function loadScene(index) {
@@ -114,11 +123,27 @@ function drawMagnifier(ctx, panel, pointer, zoom) {
   ctx.save();
   ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.clip();
   ctx.filter = COLOR_FILTERS[state.colorMode];
-  ctx.drawImage(
-    offscreens[panel],
-    x - radius / zoom, y - radius / zoom, (radius * 2) / zoom, (radius * 2) / zoom,
-    x - radius, y - radius, radius * 2, radius * 2,
-  );
+  ctx.imageSmoothingQuality = 'high';
+  // Sample the full-resolution photograph, not the panel canvas: at 2-3x
+  // zoom the lens would otherwise just enlarge the downscale.
+  const img = photoImage(state.scene, panel);
+  if (img && img.naturalWidth) {
+    const k = img.naturalWidth / PANEL_W;
+    ctx.drawImage(
+      img,
+      (x - radius / zoom) * k, (y - radius / zoom) * k,
+      ((radius * 2) / zoom) * k, ((radius * 2) / zoom) * k,
+      x - radius, y - radius, radius * 2, radius * 2,
+    );
+  } else {
+    const k = offscreens[panel].width / PANEL_W;
+    ctx.drawImage(
+      offscreens[panel],
+      (x - radius / zoom) * k, (y - radius / zoom) * k,
+      ((radius * 2) / zoom) * k, ((radius * 2) / zoom) * k,
+      x - radius, y - radius, radius * 2, radius * 2,
+    );
+  }
   ctx.filter = 'none';
   if (state.colorMode === 'night') {
     ctx.fillStyle = 'rgba(24, 34, 84, 0.22)';
@@ -185,9 +210,11 @@ function spawnParticles(panel, x, y) {
 
 function drawPanel(panel, now, dt) {
   const ctx = canvases[panel].getContext('2d');
+  ctx.setTransform(VIEW_SCALE, 0, 0, VIEW_SCALE, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
   ctx.save();
   ctx.filter = COLOR_FILTERS[state.colorMode];
-  ctx.drawImage(offscreens[panel], 0, 0);
+  ctx.drawImage(offscreens[panel], 0, 0, PANEL_W, PANEL_H);
   ctx.filter = 'none';
   if (state.colorMode === 'night') {
     ctx.fillStyle = 'rgba(24, 34, 84, 0.2)';

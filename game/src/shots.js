@@ -11,6 +11,17 @@ export function requestedShot() {
   return params.get('shot');
 }
 
+// Seed believable progress on earlier stages so the overall counter
+// matches a player who has actually climbed the ramp to this scene.
+function seedProgress(api, spread) {
+  const { state } = api;
+  spread.forEach((count, index) => {
+    const prepared = api.prepare(index);
+    state.progress[index] = new Set(prepared.diffs.slice(0, count).map((d) => d.id));
+  });
+  state.found = state.progress[state.sceneIndex];
+}
+
 function markFound(state, count) {
   state.found.clear();
   state.diffs.slice(0, count).forEach((diff) => state.found.add(diff.id));
@@ -22,24 +33,25 @@ function markFound(state, count) {
 export function applyShot(name, api) {
   const { state } = api;
   if (name === 'cover') {
-    api.loadScene(0);
+    // Sydney, stage 5: the most striking postcard, mid-hunt, lens up so
+    // the cover shows the HD magnifier doing its job.
+    api.loadScene(4);
+    seedProgress(api, [8, 8, 6, 5, 5, 0, 0, 0, 0, 0]);
     markFound(state, 5);
     state.elapsed = 83;
+    state.magnifierOn = true;
     api.setMessage('Five ringed, three still hiding somewhere over the harbour.');
     api.placePointer(0, 402, 262);
   } else if (name === 'menu') {
-    api.loadScene(0);
-    // A believable mid-game progress spread across the ten cards.
-    const spread = [8, 5, 3, 0, 6, 2, 0, 1, 0, 4];
-    spread.forEach((count, index) => {
-      const prepared = api.prepare(index);
-      state.progress[index] = new Set(prepared.diffs.slice(0, count).map((d) => d.id));
-    });
-    state.found = state.progress[0];
-    api.setMessage('Sydney cleared. Nine more postcards full of small lies to go.');
+    api.loadScene(4);
+    // A believable mid-game progress spread: early stages cleared, the
+    // brutal end of the ramp still untouched.
+    seedProgress(api, [8, 8, 6, 5, 5, 3, 2, 1, 0, 0]);
+    api.setMessage('Halfway up the ramp. The postcards only get sneakier from here.');
     api.openMenu();
   } else if (name === 'night') {
-    api.loadScene(6);
+    api.loadScene(9); // Kyoto, the brutal final stage
+    seedProgress(api, [8, 8, 8, 8, 7, 6, 5, 4, 2, 3]);
     state.colorMode = 'night';
     state.magnifierOn = true;
     markFound(state, 3);
@@ -50,7 +62,8 @@ export function applyShot(name, api) {
     api.placePointer(1, 302, 118);
     api.setMessage('Night mode in the torii tunnel, lens up: the glow says something changed near here.');
   } else if (name === 'blitz') {
-    api.loadScene(7);
+    api.loadScene(7); // Venice, stage 8
+    seedProgress(api, [8, 8, 7, 6, 6, 5, 3, 6, 0, 0]);
     state.mode = 'blitz';
     markFound(state, 6);
     state.elapsed = 78;

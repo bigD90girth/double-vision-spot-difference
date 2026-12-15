@@ -6,9 +6,17 @@ Downloads each Creative Commons source photograph from Wikimedia Commons
 crops it to the 4:3 panel, then composites the twin print: eight fair
 differences per scene via clone-stamped removals with tone matching,
 feathered recolors, and added birds, moons, clouds and lit windows.
-Writes game/photos/<scene>-a.jpg (original) and -b.jpg (altered), and
-prints the hotspot list the catalog mirrors. Coordinates below are in
-panel space (600x450); the shipped prints are 900x675.
+Writes game/photos/<scene>-a.webp (original) and -b.webp (altered) at
+1600x1200, and prints the hotspot list plus per-stage ramp metrics the
+catalog mirrors. Coordinates below are in panel space (600x450); the
+shipped prints are 1600x1200 so the magnifier has real pixels to show.
+
+Difficulty ramp: scenes are staged easiest first (STAGE_ORDER). Each
+stage carries a strength K (early edits are bigger and bolder, late
+edits smaller and tone-matched) and a hotspot radius scale that shrinks
+stage by stage. The build measures the mean pixel change inside every
+hotspot and prints it, so the ramp is checked against the actual
+pictures, not just the intentions.
 
 Usage: python3 tools/build-photo-scenes.py   (needs Pillow and numpy)
 """
@@ -34,7 +42,7 @@ SOURCES = {
 }
 
 CACHE = os.path.join(os.path.dirname(__file__), ".cache")
-CROPPED = os.path.join(CACHE, "cropped")
+CROPPED = os.path.join(CACHE, "cropped-hd")
 OUT = os.path.join(os.path.dirname(__file__), "..", "game", "photos")
 
 
@@ -44,21 +52,32 @@ def fetch_cropped():
         dest = os.path.join(CROPPED, slug + ".jpg")
         if os.path.exists(dest):
             continue
-        req = urllib.request.Request(url, headers={"User-Agent": "double-vision-build/1.0"})
-        raw = urllib.request.urlopen(req, timeout=60).read()
         src = os.path.join(CACHE, slug + "-src.jpg")
-        with open(src, "wb") as fh:
-            fh.write(raw)
+        if not os.path.exists(src):
+            req = urllib.request.Request(url, headers={"User-Agent": "double-vision-build/1.0"})
+            raw = urllib.request.urlopen(req, timeout=60).read()
+            with open(src, "wb") as fh:
+                fh.write(raw)
         img = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
-        img.crop(box).resize((900, 675), Image.LANCZOS).save(dest, quality=88)
+        img.crop(box).resize((1600, 1200), Image.LANCZOS).save(dest, quality=92)
         print("cropped", slug)
 
 
 # --- compositing primitives (panel coordinates, scaled by S) ---
 
-S=1.5
+S=1600/600
+# Edit strength for the scene being built; set by build() from the stage.
+K=1.0
+def area_scale(): return 0.70+0.30*K
+def shrink_box(box):
+    cx,cy=(box[0]+box[2])/2,(box[1]+box[3])/2; a=area_scale()
+    return (cx-(cx-box[0])*a,cy-(cy-box[1])*a,cx+(box[2]-cx)*a,cy+(box[3]-cy)*a)
 def P(v): return int(round(v*S))
 def mask_ellipse(size,box,feather=18):
+    # Inset the ellipse well inside the box: a tangent ellipse leaves a
+    # visible rectangular edge where it touches the box sides.
+    inset_x, inset_y = size[0] * 0.10, size[1] * 0.10
+    box = [box[0] + inset_x, box[1] + inset_y, box[2] - inset_x, box[3] - inset_y]
     m=Image.new("L",size,0); d=ImageDraw.Draw(m); d.ellipse(box,fill=255)
     return m.filter(ImageFilter.GaussianBlur(feather))
 def paste_feather(base,patch,xy,feather=14,alpha=1.0,shape='rect'):
@@ -89,25 +108,28 @@ def erase(im,box,src_xy,feather=10):
     w,h=box[2]-box[0],box[3]-box[1]
     clone(im,(src_xy[0],src_xy[1],src_xy[0]+w,src_xy[1]+h),(box[0],box[1]),feather=feather)
 def hue_shift(im,box,deg,feather=16,sat=1.0,val=1.0,blend=0.62):
-    b=tuple(P(v) for v in box); region=im.crop(b).convert("HSV")
-    px=region.load(); shift=int(deg/360*255)
-    for y in range(region.height):
-        for x in range(region.width):
-            h,s,v=px[x,y]; px[x,y]=((h+shift)%255,min(255,int(s*sat)),min(255,int(v*val)))
-    region=region.convert("RGB")
+    import numpy as np
+    box=shrink_box(box); b=tuple(P(v) for v in box)
+    region=im.crop(b).convert("HSV"); arr=np.asarray(region).astype(int)
+    arr[...,0]=(arr[...,0]+int(deg*(K**0.8)/360*255))%255
+    arr[...,1]=np.clip(arr[...,1]*(1+(sat-1)*K),0,255)
+    arr[...,2]=np.clip(arr[...,2]*(1+(val-1)*K),0,255)
+    region=Image.fromarray(arr.astype('uint8'),"HSV").convert("RGB")
+    blend=min(1.0,blend*(0.55+0.45*K))
     if blend<1.0: region=Image.blend(im.crop(b),region,blend)
     m=mask_ellipse(region.size,[4,4,region.width-4,region.height-4],P(feather))
     im.paste(region,(b[0],b[1]),m)
 def tint(im,box,color,alpha=0.45,feather=16):
-    b=tuple(P(v) for v in box); region=Image.new("RGB",(b[2]-b[0],b[3]-b[1]),color)
+    alpha=min(0.88,alpha*K); box=shrink_box(box); b=tuple(P(v) for v in box); region=Image.new("RGB",(b[2]-b[0],b[3]-b[1]),color)
     m=mask_ellipse(region.size,[4,4,region.width-4,region.height-4],P(feather)).point(lambda a:int(a*alpha))
     im.paste(region,(b[0],b[1]),m)
 def brighten(im,box,factor=1.35,feather=16):
-    b=tuple(P(v) for v in box); region=ImageEnhance.Brightness(im.crop(b)).enhance(factor)
+    factor=1+(factor-1)*K; box=shrink_box(box); b=tuple(P(v) for v in box); region=ImageEnhance.Brightness(im.crop(b)).enhance(factor)
     region=ImageEnhance.Color(region).enhance(1.15)
     m=mask_ellipse(region.size,[4,4,region.width-4,region.height-4],P(feather))
     im.paste(region,(b[0],b[1]),m)
 def birds(im,cx,cy,n=7,scale=1.0,color=(30,35,45)):
+    scale*=0.72+0.28*K
     layer=Image.new("RGBA",im.size,(0,0,0,0)); d=ImageDraw.Draw(layer)
     offsets=[(0,0),(-38,14),(34,18),(-70,34),(66,40),(-18,42),(22,58),(-95,58),(95,66)]
     for i,(ox,oy) in enumerate(offsets[:n]):
@@ -117,12 +139,14 @@ def birds(im,cx,cy,n=7,scale=1.0,color=(30,35,45)):
     layer=layer.filter(ImageFilter.GaussianBlur(1.2))
     im.paste(Image.alpha_composite(im.convert("RGBA"),layer).convert("RGB"),(0,0))
 def cloud(im,cx,cy,w=130,color=(255,255,255),alpha=170):
+    w*=0.85+0.15*K; alpha=int(min(235,alpha*K))
     layer=Image.new("RGBA",im.size,(0,0,0,0)); d=ImageDraw.Draw(layer)
     for ox,oy,rx,ry in [(-0.32,0.08,0.34,0.30),(0,-0.08,0.42,0.40),(0.34,0.06,0.32,0.28),(0.05,0.16,0.5,0.26)]:
         x,y=P(cx+ox*w),P(cy+oy*w*0.45); d.ellipse([x-P(rx*w),y-P(ry*w*0.45),x+P(rx*w),y+P(ry*w*0.45)],fill=color+(alpha,))
     layer=layer.filter(ImageFilter.GaussianBlur(P(7)))
     im.paste(Image.alpha_composite(im.convert("RGBA"),layer).convert("RGB"),(0,0))
 def moon(im,cx,cy,r=17):
+    r*=0.75+0.25*K
     layer=Image.new("RGBA",im.size,(0,0,0,0)); d=ImageDraw.Draw(layer)
     for rr,a in [(r*2.6,36),(r*1.7,60)]:
         d.ellipse([P(cx-rr),P(cy-rr),P(cx+rr),P(cy+rr)],fill=(255,240,200,a))
@@ -132,6 +156,7 @@ def moon(im,cx,cy,r=17):
     d.ellipse([P(cx-r*0.45),P(cy-r*0.3),P(cx-r*0.05),P(cy+r*0.1)],fill=(232,224,196,255))
     im.paste(base.convert("RGB"),(0,0))
 def glow(im,cx,cy,r=14,color=(255,210,110)):
+    r*=0.8+0.2*K
     layer=Image.new("RGBA",im.size,(0,0,0,0)); d=ImageDraw.Draw(layer)
     d.ellipse([P(cx-r*2.2),P(cy-r*2.2),P(cx+r*2.2),P(cy+r*2.2)],fill=color+(110,))
     layer=layer.filter(ImageFilter.GaussianBlur(P(8)))
@@ -144,12 +169,13 @@ def lit_windows(im,x,y,cols=5,rows=2,dx=17,dy=20,color=(255,196,96)):
         for c in range(cols):
             if (r*7+c*3)%4==0: continue
             xx,yy=P(x+c*dx),P(y+r*dy)
-            d.rectangle([xx,yy,xx+P(7),yy+P(11)],fill=color+(225,))
+            d.rectangle([xx,yy,xx+P(7),yy+P(11)],fill=color+(int(225*min(1.0,0.45+0.55*K)),))
     layer=layer.filter(ImageFilter.GaussianBlur(1.4))
     im.paste(Image.alpha_composite(im.convert("RGBA"),layer).convert("RGB"),(0,0))
 
 def photo_cloud(im,cx,cy,w=150,alpha=0.9):
-    src=Image.open("tools/.cache/cropped/taj.jpg").convert("RGB")
+    w*=0.85+0.15*K; alpha=min(1.0,alpha*K)
+    src=Image.open(os.path.join(CROPPED,"taj.jpg")).convert("RGB")
     patch=src.crop((P(28),P(18),P(28+190),P(18+95)))
     patch=patch.resize((P(w),P(w*0.5)),Image.LANCZOS)
     paste_feather(im,patch,(P(cx-w/2),P(cy-w*0.25)),P(30),alpha,shape='ellipse')
@@ -169,18 +195,53 @@ def clone_from(im,src_path,src,dst,scale=1.0,alpha=1.0,feather=10):
 
 fetch_cropped()
 
+# Stage order, easiest first, with the edit strength and hotspot radius
+# scale for each stage. K>1 makes early edits bolder and bigger; K<1
+# makes late edits smaller and closer in tone to what was there.
+STAGES = [
+    ("machu",      1.45, 1.30),
+    ("goldengate", 1.34, 1.22),
+    ("eiffel",     1.24, 1.14),
+    ("taj",        1.14, 1.06),
+    ("sydney",     1.04, 0.99),
+    ("bigben",     0.94, 0.92),
+    ("borobudur",  0.84, 0.85),
+    ("venice",     0.74, 0.78),
+    ("santorini",  0.63, 0.70),
+    ("kyoto",      0.52, 0.62),
+]
+STAGE_OF = {slug: (i + 1, k, rs) for i, (slug, k, rs) in enumerate(STAGES)}
+
+
 def build(slug, edits):
+    global K
+    stage, K, radius_scale = STAGE_OF[slug]
     orig = Image.open(os.path.join(CROPPED, slug + ".jpg")).convert("RGB")
     alt = orig.copy()
     diffs = []
     for x, y, r, label, fn in edits:
         fn(alt)
-        diffs.append({"x": x, "y": y, "r": r, "label": label})
+        diffs.append({"x": x, "y": y, "r": max(18, min(54, round(r * radius_scale))), "label": label})
     os.makedirs(OUT, exist_ok=True)
-    orig.save(os.path.join(OUT, slug + "-a.jpg"), quality=86)
-    alt.save(os.path.join(OUT, slug + "-b.jpg"), quality=86)
-    print("built", slug, len(diffs), "differences")
-    return diffs
+    orig.save(os.path.join(OUT, slug + "-a.webp"), quality=78, method=6)
+    alt.save(os.path.join(OUT, slug + "-b.webp"), quality=78, method=6)
+    # Measured subtlety: mean absolute pixel change inside each hotspot
+    # disc, averaged over the scene. Lower means harder to spot.
+    import numpy as np
+    delta = np.abs(np.asarray(orig).astype(int) - np.asarray(alt).astype(int)).mean(axis=2)
+    yy, xx = np.mgrid[0:delta.shape[0], 0:delta.shape[1]]
+    per_diff = []
+    for d in diffs:
+        disc = (xx - d["x"] * S) ** 2 + (yy - d["y"] * S) ** 2 <= (d["r"] * S) ** 2
+        per_diff.append(round(float(delta[disc].mean()), 2))
+    metrics = {
+        "stage": stage, "strength": K, "radiusScale": radius_scale,
+        "avgRadius": round(sum(d["r"] for d in diffs) / len(diffs), 2),
+        "meanDelta": round(sum(per_diff) / len(per_diff), 2),
+        "perDiffDelta": per_diff,
+    }
+    print("built", slug, "stage", stage, metrics)
+    return {"diffs": diffs, "metrics": metrics}
 
 
 SC={}
@@ -198,7 +259,7 @@ SC["eiffel"]=build("eiffel",[
  (255,368,44,"The tour boat vanished",lambda im: erase(im,(205,348,310,390),(55,352),feather=12)),
  (545,360,36,"The speedboat and its wake vanished",lambda im: erase(im,(508,338,585,385),(455,392))),
  (425,92,44,"Birds crossed over the Seine",lambda im: birds(im,425,82,7,1.0)),
- (162,88,26,"A beacon lit on the tower tip",lambda im: glow(im,199,80,8,(255,90,70))),
+ (199,84,26,"A beacon lit on the tower tip",lambda im: glow(im,199,80,8,(255,90,70))),
  (62,302,46,"The trees turned autumn orange",lambda im: tint(im,(14,268,118,342),(235,130,45),0.28,feather=30)),
  (392,348,40,"The moored barges vanished",lambda im: erase(im,(348,330,440,368),(235,388),feather=12)),
  (112,392,42,"Another tour boat crossed the river",lambda im: clone(im,(205,345,312,392),(66,372),scale=0.82,alpha=0.97,feather=10)),
@@ -207,7 +268,7 @@ SC["eiffel"]=build("eiffel",[
 SC["goldengate"]=build("goldengate",[
  (468,122,52,"The big cloud vanished",lambda im: erase(im,(400,92,545,155),(255,18),feather=20)),
  (335,78,42,"Birds crossed the bay",lambda im: birds(im,335,70,6,0.9)),
- (118,330,42,"A tour boat crossed under the bridge",lambda im: clone_from(im,"tools/.cache/cropped/eiffel.jpg",(205,345,312,392),(62,312),scale=0.72,alpha=0.96,feather=10)),
+ (118,330,42,"A tour boat crossed under the bridge",lambda im: clone_from(im,os.path.join(CROPPED,"eiffel.jpg"),(205,345,312,392),(62,312),scale=0.72,alpha=0.96,feather=10)),
  (148,288,34,"The tower opening went dark",lambda im: tint(im,(128,258,168,322),(20,25,35),0.55,feather=10)),
  (522,338,42,"A boat wake streaked the water",lambda im: tint(im,(478,320,568,352),(240,248,250),0.38,feather=18)),
  (455,228,30,"The far tower turned teal",lambda im: hue_shift(im,(432,195,480,262),85,sat=1.2)),
@@ -287,4 +348,5 @@ SC["machu"]=build("machu",[
 
 if __name__ == "__main__":
     fetch_cropped()
-    print(json.dumps(SC, indent=1))
+    ordered = {slug: SC[slug] for slug, _, _ in STAGES}
+    print(json.dumps(ordered, indent=1))

@@ -4,6 +4,12 @@
 // to repaint through onReady. The two variants are the original photograph
 // and its composited twin — nothing is drawn over them here, the living
 // layer (rings, hints, lens) belongs to main.js.
+//
+// The prints ship at 1600x1200, well above the 600x450 panel, and panels
+// render into a backing canvas at least twice panel size. The magnifier
+// samples the full-resolution image element directly (photoImage below),
+// never a downscaled canvas, so zooming in shows real detail instead of
+// enlarged blur.
 
 import { PANEL_W, PANEL_H } from './scene-catalog.js';
 
@@ -31,15 +37,24 @@ export function preloadPhotos(scenes) {
   scenes.forEach((scene) => scene.photos.forEach((src) => loadPhoto(src)));
 }
 
-export function renderScene(canvas, scene, variant, onReady) {
-  canvas.width = PANEL_W;
-  canvas.height = PANEL_H;
+// The full-resolution image element for a scene variant, or null while it
+// is still loading. The magnifier draws from this so the lens always has
+// the original pixels, however far it zooms.
+export function photoImage(scene, variant, onReady) {
+  return loadPhoto(scene.photos[variant], onReady);
+}
+
+export function renderScene(canvas, scene, variant, onReady, scale = 2) {
+  canvas.width = PANEL_W * scale;
+  canvas.height = PANEL_H * scale;
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
   const img = loadPhoto(scene.photos[variant], onReady);
   if (img) {
-    ctx.drawImage(img, 0, 0, PANEL_W, PANEL_H);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     return;
   }
+  ctx.scale(scale, scale);
   const sky = ctx.createLinearGradient(0, 0, 0, PANEL_H);
   sky.addColorStop(0, '#2c4a7c');
   sky.addColorStop(0.62, '#7d6a8f');
