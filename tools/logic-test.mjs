@@ -22,8 +22,8 @@ const { hitTest } = await import(pathToFileURL(join(stage, 'differences.mjs')));
 const { GameState } = await import(pathToFileURL(join(stage, 'game-state.mjs')));
 const { SCENES, DIFFS_PER_SCENE, totalDifferences, subtlety } = catalog;
 
-assert.equal(SCENES.length, 10, 'ten scenes');
-assert.equal(totalDifferences(), 80, 'eighty differences');
+assert.equal(SCENES.length, 12, 'twelve scenes');
+assert.equal(totalDifferences(), 96, 'ninety-six differences');
 
 let prevAvgRadius = Infinity;
 let prevSubtlety = -Infinity;

@@ -33,25 +33,25 @@ function markFound(state, count) {
 export function applyShot(name, api) {
   const { state } = api;
   if (name === 'cover') {
-    // Sydney, stage 5: the most striking postcard, mid-hunt, lens up so
-    // the cover shows the HD magnifier doing its job.
-    api.loadScene(4);
-    seedProgress(api, [8, 8, 6, 5, 5, 0, 0, 0, 0, 0]);
+    // Shibuya, stage 12: the densest postcard we have, mid-hunt, lens up
+    // over the big screen so the cover shows the HD magnifier at work.
+    api.loadScene(11);
+    seedProgress(api, [8, 8, 8, 8, 7, 6, 5, 4, 3, 2, 1, 5]);
     markFound(state, 5);
     state.elapsed = 83;
     state.magnifierOn = true;
-    api.setMessage('Five ringed, three still hiding somewhere over the harbour.');
-    api.placePointer(0, 402, 262);
+    api.setMessage('Five ringed, three still hiding somewhere in the neon.');
+    api.placePointer(0, 360, 150);
   } else if (name === 'menu') {
     api.loadScene(4);
     // A believable mid-game progress spread: early stages cleared, the
     // brutal end of the ramp still untouched.
-    seedProgress(api, [8, 8, 6, 5, 5, 3, 2, 1, 0, 0]);
-    api.setMessage('Halfway up the ramp. The postcards only get sneakier from here.');
+    seedProgress(api, [8, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0, 0]);
+    api.setMessage('Halfway up the ramp. Burano and Shibuya are still waiting at the top.');
     api.openMenu();
   } else if (name === 'night') {
     api.loadScene(9); // Kyoto, the brutal final stage
-    seedProgress(api, [8, 8, 8, 8, 7, 6, 5, 4, 2, 3]);
+    seedProgress(api, [8, 8, 8, 8, 7, 6, 5, 4, 2, 3, 0, 0]);
     state.colorMode = 'night';
     state.magnifierOn = true;
     markFound(state, 3);
@@ -63,7 +63,7 @@ export function applyShot(name, api) {
     api.setMessage('Night mode in the torii tunnel, lens up: the glow says something changed near here.');
   } else if (name === 'blitz') {
     api.loadScene(7); // Venice, stage 8
-    seedProgress(api, [8, 8, 7, 6, 6, 5, 3, 6, 0, 0]);
+    seedProgress(api, [8, 8, 7, 6, 6, 5, 3, 6, 0, 0, 0, 0]);
     state.mode = 'blitz';
     markFound(state, 6);
     state.elapsed = 78;

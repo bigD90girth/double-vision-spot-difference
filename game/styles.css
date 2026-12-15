@@ -157,7 +157,7 @@ body {
 #overlay-title { font-size: 28px; color: var(--wood-dark); }
 #overlay-title .overlay-sub { font-size: 16px; color: var(--accent); font-weight: bold; margin-left: 10px; }
 
-#scene-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+#scene-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
 .scene-card {
   font-family: inherit; text-align: left; cursor: pointer; padding: 0; overflow: hidden;
   background: #fff8ea; border: 3px solid var(--panel-border); border-radius: 12px;
@@ -165,9 +165,9 @@ body {
 }
 .scene-card:hover { transform: translateY(-3px); }
 .scene-card.is-current { outline: 3.5px solid var(--accent); outline-offset: 1px; }
-.scene-card canvas { display: block; width: 100%; height: 150px; object-fit: cover; background: #14283f; }
+.scene-card canvas { display: block; width: 100%; height: 112px; object-fit: cover; background: #14283f; }
 .scene-card .card-body { padding: 6px 9px 8px; }
-.scene-card .card-name { font-size: 15.5px; font-weight: bold; color: var(--wood-dark); line-height: 1.15; }
+.scene-card .card-name { font-size: 14px; font-weight: bold; color: var(--wood-dark); line-height: 1.15; }
 .scene-card .card-meta { font-size: 12.5px; color: #7a5a38; margin-top: 2px; display: flex; justify-content: space-between; }
 .scene-card .card-dots { letter-spacing: 2px; color: var(--accent-2); font-size: 12px; }
 .scene-card .card-dots .dot-off { color: rgba(107, 66, 38, 0.3); }

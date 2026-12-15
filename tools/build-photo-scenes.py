@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the ten photo scenes for Double Vision.
+"""Build the twelve photo scenes for Double Vision.
 
 Downloads each Creative Commons source photograph from Wikimedia Commons
 (credits and licenses live in README.md and game/src/scene-catalog.js),
@@ -39,6 +39,8 @@ SOURCES = {
     "venice": ("https://upload.wikimedia.org/wikipedia/commons/8/88/Venice_%28grand_canal%29_-_panoramio.jpg", (2, 0, 2847, 2134)),
     "borobudur": ("https://upload.wikimedia.org/wikipedia/commons/a/ae/Borobudur-Temple-Park_Indonesia_Stupas-of-Borobudur-04.jpg", (0, 0, 4530, 3398)),
     "machu": ("https://upload.wikimedia.org/wikipedia/commons/e/eb/Machu_Picchu%2C_Peru.jpg", (89, 0, 1511, 1067)),
+    "burano": ("https://upload.wikimedia.org/wikipedia/commons/c/c4/Burano_Vendig_Aug_2021_4.jpg", (700, 650, 4500, 3500)),
+    "shibuya": ("https://upload.wikimedia.org/wikipedia/commons/c/c5/Tokyo_Shibuya_Scramble_Crossing_2018-10-09.jpg", (500, 250, 5369, 3902)),
 }
 
 CACHE = os.path.join(os.path.dirname(__file__), ".cache")
@@ -209,6 +211,8 @@ STAGES = [
     ("venice",     0.74, 0.78),
     ("santorini",  0.63, 0.70),
     ("kyoto",      0.52, 0.62),
+    ("burano",     0.46, 0.56),
+    ("shibuya",    0.40, 0.51),
 ]
 STAGE_OF = {slug: (i + 1, k, rs) for i, (slug, k, rs) in enumerate(STAGES)}
 
@@ -344,6 +348,28 @@ SC["machu"]=build("machu",[
  (452,332,42,"The plaza grass changed colour",lambda im: tint(im,(408,300,500,365),(215,175,75),0.32,feather=20)),
  (72,172,44,"Mist swallowed the ridge",lambda im: tint(im,(32,148,118,205),(225,235,245),0.20,feather=32)),
  (300,52,52,"A cloud drifted in",lambda im: photo_cloud(im,300,52,165,0.88)),
+])
+
+
+SC["burano"]=build("burano",[
+ (390,72,40,"The church roof turned slate blue",lambda im: hue_shift(im,(352,50,428,98),150,sat=1.25,blend=1.0)),
+ (232,255,42,"The blue house turned violet",lambda im: hue_shift(im,(205,232,262,282),160,sat=1.3,blend=1.0)),
+ (395,335,40,"The green house turned orange",lambda im: hue_shift(im,(372,312,420,360),170,sat=1.3,blend=1.0)),
+ (508,338,36,"The red boat turned blue",lambda im: tint(im,(496,324,522,354),(40,90,230),0.9,feather=8)),
+ (78,340,38,"The cafe umbrellas turned violet",lambda im: hue_shift(im,(60,323,98,358),180,sat=1.35,blend=1.0)),
+ (275,336,40,"The pink house turned teal",lambda im: hue_shift(im,(252,313,298,360),150,sat=1.3,blend=1.0)),
+ (322,232,44,"Sunlight pooled on the piazza",lambda im: tint(im,(293,213,355,252),(225,175,90),0.85,feather=22)),
+ (42,292,38,"The red awning turned teal",lambda im: hue_shift(im,(20,273,66,312),170,sat=1.3,blend=1.0)),
+])
+SC["shibuya"]=build("shibuya",[
+ (105,155,42,"The round sign turned orange",lambda im: hue_shift(im,(80,130,132,184),185,sat=1.3,blend=1.0)),
+ (215,172,42,"The green billboard turned violet",lambda im: hue_shift(im,(190,148,242,198),170,sat=1.3,blend=1.0)),
+ (360,112,46,"The big screen turned magenta",lambda im: hue_shift(im,(320,86,404,140),155,sat=1.3,blend=1.0)),
+ (262,205,38,"The pink sign turned green",lambda im: hue_shift(im,(238,186,290,224),190,sat=1.35,blend=1.0)),
+ (355,275,42,"The coffee sign glowed gold",lambda im: tint(im,(316,260,397,292),(255,175,60),0.9,feather=14)),
+ (492,205,36,"The blue banner turned orange",lambda im: hue_shift(im,(480,158,507,254),175,sat=1.3,blend=1.0)),
+ (70,62,38,"A moon rose over Shibuya",lambda im: moon(im,70,62,13)),
+ (272,365,42,"A commuter changed his shirt",lambda im: tint(im,(250,333,297,402),(220,50,40),0.85,feather=18)),
 ])
 
 if __name__ == "__main__":

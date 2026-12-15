@@ -1,7 +1,7 @@
-// The ten photo scenes, staged easiest first: real landmark photographs,
+// The twelve photo scenes, staged easiest first: real landmark photographs,
 // each with a composited twin carrying eight fair differences at known
 // hotspots. Stage 1 is a warm-up — big, bold changes in an open scene.
-// By stage 10 the changes are smaller, closer in tone to what was there,
+// By stage 12 the changes are smaller, closer in tone to what was there,
 // and hiding in dense, repeating detail. The ramp is baked into the
 // pictures themselves (tools/build-photo-scenes.py applies a per-stage
 // edit strength and hotspot radius), not just the order they are listed.
@@ -161,6 +161,32 @@ export const SCENES = [
       [78, 58, 30, "The ceiling beams went dark"],
       [248, 425, 27, "Warm light pooled on the floor"],
       [228, 252, 25, "The writing left another pillar"],
+    ]),
+  scene('burano', "Burano from Above", "a whole island of coloured houses, seen from the air",
+    "\"Burano Vendig Aug 2021 4\" by Kasa Fue, CC BY-SA 4.0, via Wikimedia Commons",
+    { stage: 11, label: 'Merciless', dots: 5, strength: 0.46 },
+    [
+      [390, 72, 22, "The church roof turned slate blue"],
+      [232, 255, 24, "The blue house turned violet"],
+      [395, 335, 22, "The green house turned orange"],
+      [508, 338, 20, "The red boat turned blue"],
+      [78, 340, 21, "The cafe umbrellas turned violet"],
+      [275, 336, 22, "The pink house turned teal"],
+      [322, 232, 25, "Sunlight pooled on the piazza"],
+      [42, 292, 21, "The red awning turned teal"],
+    ]),
+  scene('shibuya', "Shibuya Crossing at Night", "every sign in Tokyo, all lit at once, plus the crowd",
+    "\"Tokyo Shibuya Scramble Crossing 2018-10-09\" by Benh LIEU SONG, CC BY-SA 2.0, via Wikimedia Commons",
+    { stage: 12, label: 'Impossible', dots: 5, strength: 0.40 },
+    [
+      [105, 155, 21, "The round sign turned orange"],
+      [215, 172, 21, "The green billboard turned violet"],
+      [360, 112, 23, "The big screen turned magenta"],
+      [262, 205, 19, "The pink sign turned green"],
+      [355, 275, 21, "The coffee sign glowed gold"],
+      [492, 205, 18, "The blue banner turned orange"],
+      [70, 62, 19, "A moon rose over Shibuya"],
+      [272, 365, 21, "A commuter changed his shirt"],
     ]),
 ];
 

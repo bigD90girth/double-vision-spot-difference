@@ -4,23 +4,27 @@
 [![current rank](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/bigD90girth/double-vision-spot-difference/rank.svg)](https://make.fun/c/best-spot-the-difference-game-20261215-0400?ref=kk8gvjx9)
 [![reward](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/bigD90girth/double-vision-spot-difference/reward.svg)](https://make.fun/c/best-spot-the-difference-game-20261215-0400?ref=kk8gvjx9)
 
-Ten famous places, photographed for real, and then quietly tampered with.
+Twelve famous places, photographed for real, and then quietly tampered with.
 Each postcard shows up twice, and eight things have changed between the
 two prints. A flag goes missing off the Harbour Bridge. Boats vanish from
 the Seine. Somebody repaints a dome in Santorini and hopes you won't
 notice.
 
 The stages run easiest first. Machu Picchu opens with changes you could
-spot from across the room; by the time you reach Kyoto's tunnel of
-near-identical torii gates, the edits are small, close in tone to what
-was there, and buried in repeating detail. The dots next to each scene
-name tell you how much trouble you're in.
+spot from across the room. Kyoto's tunnel of near-identical torii gates
+is only stage ten now — after it come Burano seen from the air, a whole
+island of coloured rooftops where one house has quietly changed colour,
+and then Shibuya Crossing at night, every sign lit at once and a crowd
+blurred through the zebra stripes. By then the edits are small and
+buried in repeating detail. The dots next to each scene name tell you
+how much trouble you're in.
 
 ## What's in it
 
-- **10 real landmark photos, 80 differences**, staged easiest to hardest:
+- **12 real landmark photos, 96 differences**, staged easiest to hardest:
   Machu Picchu, the Golden Gate, Paris, the Taj Mahal, Sydney,
-  Westminster, Borobudur, Venice, Santorini, and finally Kyoto.
+  Westminster, Borobudur, Venice, Santorini, Kyoto, Burano from above,
+  and finally Shibuya Crossing at night.
 - **Sharp enough to zoom.** The prints ship at 1600×1200 and the panels
   render at retina scale, so leaning in with the magnifier shows actual
   detail — flags, rigging, window frames — not enlarged blur.
@@ -55,7 +59,7 @@ next to the code that hunts through them.
 
 ## How it's put together
 
-`game/src/scene-catalog.js` lists the ten scenes in stage order, with
+`game/src/scene-catalog.js` lists the twelve scenes in stage order, with
 their credits, difficulty, and the eight hotspot coordinates each.
 `photo-painter.js` draws the two photographs into the panels, `differences.js` does the hit-testing,
 `game-state.js` holds the rules, `input.js` the mouse and keyboard,
@@ -103,3 +107,8 @@ the altered versions are shared under the same license as their source.
   [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
 - A Thousand Torii, Kyoto — "Fushimi Inari, Kyoto" by Kovacs
   Bela-Hungary, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Burano from Above — "Burano Vendig Aug 2021 4" by Kasa Fue,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- Shibuya Crossing at Night — "Tokyo Shibuya Scramble Crossing
+  2018-10-09" by Benh LIEU SONG,
+  [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/)

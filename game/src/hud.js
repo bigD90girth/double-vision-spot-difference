@@ -76,7 +76,7 @@ export function overlayOpen() {
   return !el('overlay').classList.contains('hidden');
 }
 
-// Scene menu: ten cards, each a real thumbnail render of that scene.
+// Scene menu: twelve cards, each a real thumbnail render of that scene.
 export function showSceneMenu(state, onPick) {
   showOverlay(`Pick a scene <span class="overlay-sub">${SCENES.length} stages, easiest first · ${totalDifferences()} differences · ${state.totalFound} found</span>`);
   const body = el('overlay-body');
@@ -117,10 +117,12 @@ export function showHelp() {
         <p>Two pictures, ${DIFFS_PER_SCENE} differences. Click a changed spot in
         <em>either</em> picture to ring it. A wrong click costs 5 seconds and
         breaks your streak, so look twice, click once.</p>
-        <p>The ten stages run easiest first. Early on the changes are big
+        <p>The twelve stages run easiest first. Early on the changes are big
         and bold — a boat gone, a whole terrace turned gold. Later they get
         smaller and closer in tone to what was there, buried in crowds of
-        white houses or a tunnel of near-identical torii gates. The dots
+        white houses, a tunnel of near-identical torii gates, an island
+        of coloured rooftops seen from the air, and finally every lit
+        sign in Shibuya at once. The dots
         next to each scene name say how much trouble you are in.</p>
         <h3>Hints, in three strengths</h3>
         <p>Press <kbd>H</kbd> or the Hint button: first a warm glow over the
